@@ -19,6 +19,11 @@ implementation. A complete library still needs the actual CoreUtils, Network
 resolver-configuration, trust-check and other provider contracts. Generated
 success/NULL-return implementations are not substitutes for those providers.
 
+`mdns_xpc` parses a property list, rejects non-dictionary roots, and converts the
+dictionary through CoreFoundation's real CF-to-XPC bridge. Its temporary CF
+objects use explicit balanced releases; it does not impose or guess a resolver
+configuration schema.
+
 ## Updating Source
 
 When updating the source code, make sure to refer to the [`Updating Sources`](https://docs.darlinghq.org/contributing/updating-sources/index.html#updating-sources) section from the Darling Docs website. Additional details (if any) can be found in [`darling/notes/UPDATE_SOURCE.md`](darling/notes/UPDATE_SOURCE.md).
