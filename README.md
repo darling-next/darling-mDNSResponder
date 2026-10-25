@@ -24,6 +24,10 @@ dictionary through CoreFoundation's real CF-to-XPC bridge. Its temporary CF
 objects use explicit balanced releases; it does not impose or guess a resolver
 configuration schema.
 
+`DNSMessage.h` includes its public MacTypes and DNS-SD declaration dependencies.
+Its fixed-field accessors use byte-width and big-endian helpers, including on
+unaligned wire buffers; they do not require a CoreUtils runtime formatter.
+
 ## Updating Source
 
 When updating the source code, make sure to refer to the [`Updating Sources`](https://docs.darlinghq.org/contributing/updating-sources/index.html#updating-sources) section from the Darling Docs website. Additional details (if any) can be found in [`darling/notes/UPDATE_SOURCE.md`](darling/notes/UPDATE_SOURCE.md).

@@ -6,6 +6,8 @@
 #define	__DNSMessage_h
 
 #include <CoreUtils/CommonServices.h>
+#include <MacTypes.h>
+#include <dns_sd.h>
 
 CU_ASSUME_NONNULL_BEGIN
 
