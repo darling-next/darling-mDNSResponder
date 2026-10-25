@@ -42,6 +42,7 @@
 #import "DNSHeuristics.h"
 #import <Foundation/Foundation.h>
 #import <os/log.h>
+#import "MDNSCFNetworkSPI.h"
 
 static NSURLSession *
 shared_session(dispatch_queue_t queue)

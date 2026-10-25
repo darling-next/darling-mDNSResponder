@@ -2762,7 +2762,7 @@ _mdns_append_dns_service_from_config_by_scope(const CFMutableArrayRef services, 
 				const char *name_ptr;
 				char name_buf[IF_NAMESIZE + 1];
 				name_ptr = if_indextoname(new_service->if_index, name_buf);
-				const int name_err = map_global_value_errno(name_ptr, name_ptr);
+				const int name_err = name_ptr ? 0 : errno;
 				if (!name_err) {
 					new_service->if_name = strdup(name_ptr);
 				} else {

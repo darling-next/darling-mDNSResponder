@@ -4,6 +4,7 @@
 
 #include "DNSMessage.h"
 #include <CoreUtils/CoreUtils.h>
+#include <dlfcn.h>
 #include <stdlib.h>
 
 //===========================================================================================================================

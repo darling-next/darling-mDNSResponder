@@ -2665,9 +2665,11 @@ _mdns_https_resolver_create_stream_params(mdns_https_resolver_t me, OSStatus *ou
 	}
 
 	char *url_string = NULL;
-	asprintf(&url_string, "https://%s%s", me->provider_name, me->url_path ? me->url_path : "");
-	nw_parameters_set_url(obj, url_string);
+	require_action_quiet(asprintf(&url_string, "https://%s%s", me->provider_name,
+		me->url_path ? me->url_path : "") >= 0, exit, err = kNoMemoryErr);
+	const bool url_was_set = darling_nw_parameters_set_url(obj, url_string);
 	FreeNullSafe(url_string);
+	require_action_quiet(url_was_set, exit, err = kNoResourcesErr);
 
 	nw_parameters_set_indefinite(obj, false);
 
@@ -3235,7 +3237,8 @@ _mdns_create_domain_attributed_endpoint(const nw_endpoint_t original_endpoint, c
 	require_action_quiet(parent, exit, err = kNoResourcesErr);
 
 	if (__builtin_available(macOS 10.16, iOS 14.0, watchOS 7.0, tvOS 14.0, *)) {
-		nw_endpoint_set_parent_endpoint(endpoint, parent, false);
+		// Port the observed retained relation, not the private setter's unknown flag ABI.
+		darling_nw_endpoint_set_parent(endpoint, parent);
 	}
 	nw_forget(&parent);
 	result = endpoint;
@@ -3389,13 +3392,13 @@ _mdns_udp_socket_session_initialize(const mdns_udp_socket_session_t me, const md
 #endif
 	const bool ipv4 = (dst->sa_family == AF_INET);
 	sock = socket(ipv4 ? AF_INET : AF_INET6, SOCK_DGRAM, IPPROTO_UDP);
-	err = map_socket_creation_errno(sock);
+	err = sock >= 0 ? kNoErr : errno;
 	require_noerr_quiet(err, exit);
 
 #define _do_setsockopt(SOCK, LEVEL, NAME, VALUE_PTR, VALUE_LEN)									\
 	do {																						\
 		int opt_err = setsockopt(SOCK, LEVEL, NAME, VALUE_PTR, (socklen_t)(VALUE_LEN));			\
-		opt_err = map_socket_noerr_errno(SOCK, opt_err);										\
+		opt_err = opt_err < 0 ? errno : kNoErr;												\
 		if (unlikely(opt_err)) {																\
 			os_log_error(_mdns_resolver_log(),													\
 				"setsockopt() for " # LEVEL "/" # NAME " failed %{darwin.errno}d", opt_err);	\
@@ -3453,7 +3456,7 @@ _mdns_udp_socket_session_initialize(const mdns_udp_socket_session_t me, const md
 	const socklen_t dst_len = (socklen_t)(ipv4 ? sizeof(struct sockaddr_in) : sizeof(struct sockaddr_in6));
 #if MDNS_USE_CONNECTED_UDP_SOCKETS
 	err = connect(sock, dst, dst_len);
-	err = map_socket_noerr_errno(sock, err);
+	err = err < 0 ? errno : kNoErr;
 	if (!err) {
 		me->connected = true;
 		os_log_debug(_mdns_resolver_log(),
@@ -3493,10 +3496,10 @@ _mdns_bind_ipv6_socket_to_random_port(const int sock)
 	// Bind to a random port in the ephemeral port range (see <https://tools.ietf.org/html/rfc6335#section-6>).
 	// Note: This is the same algorithm used by mDNSResponder's MacOSX platform code for port randomization.
 	do {
-		port = RandomRange(0xC000U, 0xFFFFU);
+		port = 0xC000U + arc4random_uniform(0x4000U);
 		sin6.sin6_port = htons(port);
 		err = bind(sock, (const struct sockaddr *)&sin6, sizeof(sin6));
-		err = map_socket_noerr_errno(sock, err);
+		err = err < 0 ? errno : kNoErr;
 		++tries;
 	} while ((err == EADDRINUSE) && (tries < 10000));
 	if (err) {
@@ -3571,7 +3574,7 @@ _mdns_udp_socket_session_read_handler(void * const ctx)
 	socklen_t	sender_len = (socklen_t)sizeof(sender);
 	const ssize_t n = recvfrom(me->sock, msg_buf, sizeof(msg_buf), 0, &sender.sa, &sender_len);
 #endif
-	const OSStatus err = map_socket_value_errno(me->sock, n >= 0, n);
+	const OSStatus err = (n >= 0) ? kNoErr : errno;
 	require_noerr_quiet(err, exit);
 
 #if !MDNS_USE_CONNECTED_UDP_SOCKETS
@@ -3671,7 +3674,7 @@ _mdns_udp_socket_session_send(const mdns_udp_socket_session_t me, const dispatch
 #else
 	const ssize_t n = sendto(me->sock, msg_ptr, msg_len, 0, &me->server_addr.sa, me->server_addr_len);
 #endif
-	const OSStatus err = map_socket_value_errno(me->sock, n >= 0, n);
+	const OSStatus err = (n >= 0) ? kNoErr : errno;
 	if (err) {
 		os_log_error(_mdns_resolver_log(), "sending to %@ failed: %{darwin.errno}d", me->base.server, (int)err);
 	}
@@ -3701,7 +3704,7 @@ _mdns_url_session_initialize(const mdns_url_session_t me, const mdns_resolver_t 
 	const nw_parameters_t params = _mdns_resolver_get_stream_params(resolver, &err);
 	require_noerr_quiet(err, exit);
 
-	me->url_endpoint = nw_parameters_copy_url_endpoint(params);
+	me->url_endpoint = darling_nw_parameters_copy_url_endpoint(params);
 	require_action_quiet(me->url_endpoint, exit, err = kNoResourcesErr);
 
 exit:
@@ -4185,7 +4188,7 @@ _mdns_querier_activate(mdns_querier_t me)
 	if (_mdns_resolver_needs_zero_ids(me->resolver)) {
 		msg_id = 0;
 	} else {
-		msg_id = (uint16_t)RandomRange(1, UINT16_MAX);
+		msg_id = (uint16_t)(1U + arc4random_uniform(UINT16_MAX));
 	}
 	mdns_query_message_set_message_id(me->query, msg_id);
 	mdns_query_message_use_edns0_padding(me->query, _mdns_resolver_needs_edns0_padding(me->resolver) ? true : false);
@@ -5489,7 +5492,7 @@ _mdns_create_simple_test_query(const mdns_query_message_t query, const uint16_t 
 
 	mdns_query_message_set_qtype(test_query, qtype);
 	mdns_query_message_set_qclass(test_query, mdns_query_message_get_qclass(query));
-	uint16_t msg_id = (uint16_t)RandomRange(1, UINT16_MAX);
+	uint16_t msg_id = (uint16_t)(1U + arc4random_uniform(UINT16_MAX));
 	// Make sure that the test query's ID is different from the original query's ID.
 	if (msg_id == mdns_query_message_get_message_id(query)) {
 		msg_id = ~msg_id;
