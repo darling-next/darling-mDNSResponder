@@ -20,6 +20,8 @@
 #include "mdns_base.h"
 
 #include <MacTypes.h>
+#include <dispatch/dispatch.h>
+#include <os/log.h>
 #include <netinet/in.h>
 
 MDNS_ASSUME_NONNULL_BEGIN

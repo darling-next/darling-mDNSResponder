@@ -18,6 +18,13 @@
 
 #include <CoreUtils/CoreUtils.h>
 #include "DNSMessage.h"
+#include <errno.h>
+#include <fcntl.h>
+#include <mach/mach_time.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 //======================================================================================================================
 // MARK: - Internals
@@ -78,8 +85,8 @@ mdns_make_socket_nonblocking(int sock)
 	int flags = fcntl(sock, F_GETFL, 0);
 	flags |= O_NONBLOCK;
 	OSStatus err = fcntl(sock, F_SETFL, flags);
-	err = map_global_value_errno(err != -1, err);
-    return err;
+	err = (err == -1) ? errno : 0;
+	return err;
 }
 
 //======================================================================================================================
@@ -94,7 +101,7 @@ mdns_mach_ticks_per_second(void)
 		mach_timebase_info_data_t info;
 		const kern_return_t err = mach_timebase_info(&info);
 		if (!err && (info.numer != 0) && (info.denom != 0)) {
-			s_ticks_per_second = (info.denom * UINT64_C_safe(kNanosecondsPerSecond)) / info.numer;
+			s_ticks_per_second = (info.denom * (uint64_t)kNanosecondsPerSecond) / info.numer;
 		} else {
 			os_log_error(_mdns_helpers_log(),
 				"Unexpected results from mach_timebase_info: err %d numer %u denom %u", err, info.numer, info.denom);
@@ -115,13 +122,17 @@ mdns_print_obfuscated_ip_address(char * const buf_ptr, const size_t buf_len, con
 		case AF_INET: {
 			const struct sockaddr_in * const sin = (const struct sockaddr_in *)sa;
 			n = DNSMessagePrintObfuscatedIPv4Address(strbuf, sizeof(strbuf), ntohl(sin->sin_addr.s_addr));
-			require_return_value(n >= 0, n);
+			if (n < 0) {
+				return n;
+			}
 			return snprintf(buf_ptr, buf_len, "<IPv4:%s>", strbuf);
 		}
 		case AF_INET6: {
 			const struct sockaddr_in6 * const sin6 = (const struct sockaddr_in6 *)sa;
 			n = DNSMessagePrintObfuscatedIPv6Address(strbuf, sizeof(strbuf), sin6->sin6_addr.s6_addr);
-			require_return_value(n >= 0, n);
+			if (n < 0) {
+				return n;
+			}
 			return snprintf(buf_ptr, buf_len, "<IPv6:%s>", strbuf);
 		}
 		default: {

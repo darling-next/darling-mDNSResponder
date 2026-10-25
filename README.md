@@ -15,18 +15,26 @@ Nullable C-string cleanup uses standard `free`, including `free(NULL)`.
 
 The existing CMake configuration leaves ARC disabled. These portability changes
 do not define a standalone `libmdns` product or remove any source from the Apple
-implementation. A complete library still needs the actual CoreUtils, Network
-resolver-configuration, trust-check and other provider contracts. Generated
-success/NULL-return implementations are not substitutes for those providers.
+implementation. Remaining integration needs correctly typed optional CoreUtils
+calls and genuine Network resolver-configuration, trust-check and other provider
+contracts. DNSMessage's original unavailable-symbol errors must be preserved;
+generated success/NULL-return implementations are not substitutes.
 
 `mdns_xpc` parses a property list, rejects non-dictionary roots, and converts the
-dictionary through CoreFoundation's real CF-to-XPC bridge. Its temporary CF
+dictionary through Darling's implemented CF-to-XPC bridge. Its temporary CF
 objects use explicit balanced releases; it does not impose or guess a resolver
 configuration schema.
 
 `DNSMessage.h` includes its public MacTypes and DNS-SD declaration dependencies.
 Its fixed-field accessors use byte-width and big-endian helpers, including on
 unaligned wire buffers; they do not require a CoreUtils runtime formatter.
+
+Address storage uses the actual Darwin IPv4/IPv6 socket structures, including
+their length fields. Interface-name lookup failure is checked directly before
+copying its result, and numeric scope parsing retains its normal ownership.
+The helper header declares its dispatch/logging dependencies explicitly. Socket
+nonblocking setup returns the real POSIX error, not a successful stub result;
+clock conversion widens the nanosecond multiplication before division.
 
 ## Updating Source
 

@@ -21,6 +21,11 @@
 #include "mdns_objects.h"
 
 #include <CoreUtils/CoreUtils.h>
+#include <errno.h>
+#include <net/if.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 //======================================================================================================================
 // MARK: - Address Kind Definition
@@ -74,10 +79,10 @@ mdns_address_create_ipv6(const uint8_t addr[static 16], uint16_t port, uint32_t 
 	if (sa->sin6_scope_id != 0) {
 		char name_buf[IF_NAMESIZE + 1];
 		const char *name_ptr = if_indextoname(sa->sin6_scope_id, name_buf);
-		const int name_err = map_global_value_errno(name_ptr, name_ptr);
-		if (!name_err) {
+		if (name_ptr) {
 			obj->if_name = strdup(name_ptr);
 		} else {
+			const int name_err = errno;
 			os_log_error(_mdns_address_log(), "if_indextoname() for %u failed with error %d: %s",
 				sa->sin6_scope_id, name_err, strerror(name_err));
 		}
