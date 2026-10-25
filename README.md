@@ -4,6 +4,21 @@
 
 https://github.com/apple-oss-distributions/mDNSResponder/tree/mDNSResponder-1310.140.1
 
+## Object-layer integration
+
+The `mdns_objects` implementation uses libdispatch's real `OS_object` classes,
+allocation and reference counting. Its CF collection callbacks retain these
+objects, and final release runs the kind finalizers from child to parent.
+The Objective-C descriptions consume a retained CF string and return it with
+normal method ownership; the non-ARC build autoreleases that string.
+Nullable C-string cleanup uses standard `free`, including `free(NULL)`.
+
+The existing CMake configuration leaves ARC disabled. These portability changes
+do not define a standalone `libmdns` product or remove any source from the Apple
+implementation. A complete library still needs the actual CoreUtils, Network
+resolver-configuration, trust-check and other provider contracts. Generated
+success/NULL-return implementations are not substitutes for those providers.
+
 ## Updating Source
 
 When updating the source code, make sure to refer to the [`Updating Sources`](https://docs.darlinghq.org/contributing/updating-sources/index.html#updating-sources) section from the Darling Docs website. Additional details (if any) can be found in [`darling/notes/UPDATE_SOURCE.md`](darling/notes/UPDATE_SOURCE.md).

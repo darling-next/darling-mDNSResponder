@@ -22,6 +22,17 @@
 #import <Foundation/Foundation.h>
 #import <os/object_private.h>
 
+// Consume the retained CF description and return it with normal method ownership.
+static inline NSString *
+_mdns_transfer_description(CFStringRef description)
+{
+#if __has_feature(objc_arc)
+	return (__bridge_transfer NSString *)description;
+#else
+	return [(NSString *)description autorelease];
+#endif
+}
+
 //======================================================================================================================
 // MARK: - Class Definitions
 
@@ -36,20 +47,17 @@
 
 - (NSString *)description
 {
-	NSString * const nsstr = (NSString *)CFBridgingTransfer(mdns_object_copy_description_as_cfstring(self));
-	return arc_safe_autorelease(nsstr);
+	return _mdns_transfer_description(mdns_object_copy_description_as_cfstring(self));
 }
 
 - (NSString *)debugDescription
 {
-	NSString * const nsstr = (NSString *)CFBridgingTransfer(mdns_object_copy_debug_description_as_cfstring(self));
-	return arc_safe_autorelease(nsstr);
+	return _mdns_transfer_description(mdns_object_copy_debug_description_as_cfstring(self));
 }
 
 - (NSString *)redactedDescription
 {
-	NSString * const nsstr = (NSString *)CFBridgingTransfer(mdns_object_copy_redacted_description_as_cfstring(self));
-	return arc_safe_autorelease(nsstr);
+	return _mdns_transfer_description(mdns_object_copy_redacted_description_as_cfstring(self));
 }
 
 - (BOOL)isEqual:(id)other
